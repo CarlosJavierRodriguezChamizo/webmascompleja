@@ -49,6 +49,8 @@ data/              # bases de datos SQLite (en .gitignore)
 
 **Tarea:** `id`, `titulo`, `descripcion`, `area_id` (FK Area), `estado` (`pendiente` | `en_curso` | `hecha`), `prioridad` (1–3), `fecha_limite` (fecha, opcional), `parent_id` (FK Tarea, opcional), `creada_en` (datetime UTC), `completada_en` (datetime UTC, opcional).
 
+**Revision:** `id`, `semana` (clave ISO única, p. ej. `2026-W49`), `creada_en` (UTC), `resumen`, `cifras` (JSON calculado en código), `propuestas` (JSON; cada una `pendiente` | `aplicada` | `descartada`). Una por semana; se incluye en exportar/importar.
+
 - Índices en `area_id`, `estado`, `fecha_limite` y `parent_id`.
 - **Subtareas: como máximo 1 nivel.** Una tarea con `parent_id` no puede tener subtareas ni descomponerse. La API lo valida (422).
 - Borrar una tarea borra sus subtareas (cascada).

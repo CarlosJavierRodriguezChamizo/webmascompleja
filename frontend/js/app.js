@@ -396,6 +396,7 @@ async function cargarDashboard() {
   $("#t-racha").textContent = datos.racha_dias;
   pintarGraficoDias(datos.hechas_por_dia, datos.hoy);
   pintarTablaAreas(datos.por_area, t);
+  await cargarRevisiones();
 }
 
 function pintarGraficoDias(dias, hoy) {
@@ -557,4 +558,110 @@ $("#form-subtareas").addEventListener("submit", () => {
 $("#btn-cancelar-subtareas").addEventListener("click", () => {
   propuestaSubtareas = null;
   $("#dialogo-subtareas").close();
+});
+
+// ---------- Revisión semanal ----------
+
+const revisiones = { lista: [], actual: null, vista: null };
+
+function etiquetaSemana(clave) {
+  const [anio, semana] = clave.split("-W");
+  return `Semana ${Number(semana)} de ${anio}`;
+}
+
+async function cargarRevisiones(semanaElegida) {
+  const [lista, actual] = await Promise.all([api("GET", "/revisiones"), api("GET", "/revisiones/actual")]);
+  revisiones.lista = lista;
+  revisiones.actual = actual;
+  const select = $("#sel-revision");
+  vaciar(select);
+  for (const r of lista) select.append(el("option", { value: r.semana, text: etiquetaSemana(r.semana) }));
+  select.hidden = lista.length < 2;
+  const clave = semanaElegida || actual?.semana || lista[0]?.semana;
+  if (clave) select.value = clave;
+  pintarRevision(lista.find((r) => r.semana === clave) || null);
+}
+
+$("#sel-revision").addEventListener("change", (evento) =>
+  pintarRevision(revisiones.lista.find((r) => r.semana === evento.target.value) || null),
+);
+
+function textoPropuesta(p) {
+  const fecha = p.fecha_limite ? formatearFecha(p.fecha_limite) : null;
+  if (p.tipo === "fecha") return `Mover «${p.tarea_titulo ?? `#${p.tarea_id}`}» al ${fecha}`;
+  if (p.tipo === "prioridad") return `Poner «${p.tarea_titulo ?? `#${p.tarea_id}`}» en prioridad ${PRIORIDADES[p.prioridad].toLowerCase()}`;
+  const area = estado.areas.find((a) => a.id === p.area_id)?.nombre ?? "?";
+  return `Nueva tarea en ${area}: «${p.titulo}»${fecha ? ` para el ${fecha}` : ""}`;
+}
+
+function pintarRevision(revision) {
+  revisiones.vista = revision;
+  const caja = $("#revision-contenido");
+  vaciar(caja);
+  const esActual = revision && revisiones.actual && revision.semana === revisiones.actual.semana;
+  $("#btn-revision").hidden = !estado.ia || Boolean(revisiones.actual);
+  $("#btn-regenerar").hidden = !estado.ia || !esActual;
+
+  if (!revision) {
+    caja.append(
+      el("p", {
+        class: "nota",
+        text: estado.ia
+          ? "Aún no hay revisión de esta semana. Se genera una vez y queda guardada para releerla."
+          : "No hay revisiones guardadas. Activa la IA para generarlas.",
+      }),
+    );
+    return;
+  }
+
+  const c = revision.cifras;
+  const creada = new Date(revision.creada_en).toLocaleString("es-ES", { weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  caja.append(
+    el("p", { class: "nota", text: `${etiquetaSemana(revision.semana)} · generada el ${creada}` }),
+    el("p", { class: "nota", text: `${c.hechas} hechas · ${c.abiertas} abiertas · ${c.vencidas} vencidas` }),
+    el("p", { class: "revision-resumen", text: revision.resumen }),
+  );
+
+  if (revision.propuestas.length === 0) {
+    caja.append(el("p", { class: "nota", text: "Sin propuestas para la semana que viene." }));
+    return;
+  }
+  caja.append(el("h3", { text: "Propuestas" }));
+  const lista = el("ul", { class: "propuestas" });
+  revision.propuestas.forEach((p, i) => {
+    const pie = el("div", { class: "fila" });
+    if (p.estado === "pendiente") {
+      pie.append(
+        el("button", { type: "button", class: "secundario", text: "Descartar", onclick: (e) => decidirPropuesta(revision.semana, i, "descartar", e.currentTarget) }),
+        el("button", { type: "button", text: "Aplicar", onclick: (e) => decidirPropuesta(revision.semana, i, "aplicar", e.currentTarget) }),
+      );
+    } else {
+      pie.append(el("span", { class: "etiqueta-estado", text: p.estado === "aplicada" ? "✓ Aplicada" : "Descartada" }));
+    }
+    lista.append(el("li", { class: `propuesta ${p.estado}` }, el("span", { class: "que", text: textoPropuesta(p) }), el("span", { class: "motivo", text: p.motivo }), pie));
+  });
+  caja.append(lista);
+}
+
+function decidirPropuesta(semana, indice, accion, boton) {
+  conCarga(boton, "…", async () => {
+    await api("POST", `/revisiones/${semana}/propuestas/${indice}/${accion}`);
+    await cargar();
+    await cargarDashboard();
+    $("#sel-revision").value = semana;
+    pintarRevision(revisiones.lista.find((r) => r.semana === semana) || null);
+  });
+}
+
+function generarRevision(regenerar, boton) {
+  conCarga(boton, "Pensando…", async () => {
+    await api("POST", `/ia/revision${regenerar ? "?regenerar=true" : ""}`);
+    await cargarRevisiones();
+  });
+}
+
+$("#btn-revision").addEventListener("click", (e) => generarRevision(false, e.currentTarget));
+$("#btn-regenerar").addEventListener("click", (e) => {
+  if (!confirm("¿Generar de nuevo la revisión de esta semana? Se sustituirá la guardada y sus propuestas.")) return;
+  generarRevision(true, e.currentTarget);
 });

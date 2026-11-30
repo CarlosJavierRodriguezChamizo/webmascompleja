@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
 from backend.db import SessionDep
-from backend.models import Area, Backup, Tarea
+from backend.models import Area, Backup, Revision, Tarea
 
 router = APIRouter(prefix="/api", tags=["copia de seguridad"])
 
@@ -19,6 +19,7 @@ def exportar(session: SessionDep):
         exportado_en=datetime.now(UTC),
         areas=session.exec(select(Area).order_by(Area.id)).all(),
         tareas=session.exec(select(Tarea).order_by(Tarea.id)).all(),
+        revisiones=session.exec(select(Revision).order_by(Revision.semana)).all(),
     )
 
 
@@ -35,6 +36,7 @@ def importar(datos: Backup, session: SessionDep):
                 raise HTTPException(422, f"La tarea {t.id} supera un nivel de subtareas")
 
     try:
+        session.exec(delete(Revision))
         session.exec(delete(Tarea))
         session.exec(delete(Area))
         for a in datos.areas:
@@ -48,6 +50,8 @@ def importar(datos: Backup, session: SessionDep):
                     valores[campo] = valores[campo].astimezone(UTC)
             session.add(Tarea.model_validate(valores))
             session.flush()
+        for r in datos.revisiones:
+            session.add(Revision.model_validate(r.model_dump()))
         session.commit()
     except IntegrityError:
         session.rollback()

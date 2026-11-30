@@ -2,26 +2,7 @@
 
 from datetime import date
 
-import pytest
-
 from backend import ai
-
-
-@pytest.fixture
-def ia_falsa(monkeypatch):
-    """Sustituye ai._llamar; guarda lo enviado y devuelve la respuesta configurada."""
-    estado = {"llamadas": [], "respuesta": None}
-
-    def falsa(funcion, system, prompt, esquema):
-        estado["llamadas"].append({"funcion": funcion, "prompt": prompt, "esquema": esquema})
-        if isinstance(estado["respuesta"], Exception):
-            raise estado["respuesta"]
-        return esquema.model_validate(estado["respuesta"])
-
-    monkeypatch.setattr(ai, "_llamar", falsa)
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
-    return estado
-
 
 # ---------- Configuración y límites ----------
 
@@ -36,7 +17,7 @@ def test_cliente_con_limites(monkeypatch):
 
 
 def test_max_tokens_por_funcion():
-    assert set(ai.MAX_TOKENS) == {"captura", "descomponer", "hoy"}
+    assert set(ai.MAX_TOKENS) == {"captura", "descomponer", "hoy", "revision"}
 
 
 def test_contexto_fecha_incluye_dia_semana():

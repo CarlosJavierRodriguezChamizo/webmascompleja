@@ -21,7 +21,8 @@ TIMEOUT_S = 30
 MAX_REINTENTOS = 2
 MAX_CAPTURA = 500
 MAX_TAREAS_IA = 50
-MAX_TOKENS = {"captura": 2048, "descomponer": 4096, "hoy": 4096}
+MAX_TOKENS = {"captura": 2048, "descomponer": 4096, "hoy": 4096, "revision": 8192}
+MAX_PROPUESTAS = 7
 
 DIAS_SEMANA = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 MESES = [
@@ -66,6 +67,21 @@ class Eleccion(BaseModel):
 class PropuestaHoy(BaseModel):
     resumen: str = Field(description="Dos o tres frases para orientar el día")
     tareas: list[Eleccion] = Field(description="Entre 1 y 5 tareas, en el orden sugerido")
+
+
+class PropuestaRevision(BaseModel):
+    tipo: str = Field(description="«fecha», «prioridad» o «nueva»")
+    tarea_id: int | None = Field(description="Id de la tarea (null si tipo es «nueva»)")
+    fecha_limite: date | None = Field(description="Nueva fecha (tipo «fecha» o «nueva»)")
+    prioridad: int | None = Field(description="Nueva prioridad 1-3 (tipo «prioridad» o «nueva»)")
+    titulo: str | None = Field(description="Título de la tarea nueva (solo tipo «nueva»)")
+    area: str | None = Field(description="Área EXACTA de la tarea nueva (solo tipo «nueva»)")
+    motivo: str = Field(description="Una frase que justifique la propuesta")
+
+
+class RevisionSemanal(BaseModel):
+    resumen: str = Field(description="Balance de la semana en 3 a 5 frases, cercano y concreto")
+    propuestas: list[PropuestaRevision] = Field(description="Entre 0 y 7 propuestas")
 
 
 # ---------- Cliente y llamada ----------
@@ -195,3 +211,41 @@ def que_hago_hoy(tareas: Sequence[Tarea], hoy: date | None = None) -> PropuestaH
     ids = {t.id for t in seleccion}
     propuesta.tareas = [e for e in propuesta.tareas if e.tarea_id in ids][:5]
     return propuesta
+
+
+def _propuesta_valida(p: PropuestaRevision, ids: set[int], hoy: date) -> bool:
+    if p.tipo == "fecha":
+        return p.tarea_id in ids and p.fecha_limite is not None and p.fecha_limite >= hoy
+    if p.tipo == "prioridad":
+        return p.tarea_id in ids and p.prioridad in (1, 2, 3)
+    if p.tipo == "nueva":
+        return bool(p.titulo and p.titulo.strip())
+    return False
+
+
+def revision_semanal(
+    hechas: Sequence[Tarea],
+    abiertas: Sequence[Tarea],
+    areas: Sequence[str],
+    semana: str,
+    hoy: date | None = None,
+) -> RevisionSemanal:
+    hoy = hoy or fechas.hoy_local()
+    enviadas = seleccionar_para_ia(abiertas)
+    lista_hechas = "\n".join(_linea_tarea(t) for t in list(hechas)[:MAX_TAREAS_IA]) or "(ninguna)"
+    lista_abiertas = "\n".join(_linea_tarea(t) for t in enviadas) or "(ninguna)"
+    prompt = (
+        f"{contexto_fecha(hoy)}\n"
+        f"Revisión de la semana ISO {semana}. Áreas: {', '.join(areas) or '(ninguna)'}.\n"
+        "1) Resume la semana: qué se ha hecho, qué se ha quedado atrás y qué está vencido.\n"
+        f"2) Propón como máximo {MAX_PROPUESTAS} cambios útiles para la semana que viene: "
+        "«fecha» para reprogramar una tarea vencida o irreal, «prioridad» para subir o bajar "
+        "una tarea, «nueva» solo si falta algo evidente. Usa solo ids de la lista de abiertas. "
+        "Las fechas nuevas deben ser de hoy en adelante.\n"
+        f"<tareas>\nHECHAS ESTA SEMANA:\n{lista_hechas}\n\nABIERTAS:\n{lista_abiertas}\n</tareas>"
+    )
+    revision = _llamar("revision", SYSTEM, prompt, RevisionSemanal)
+    ids = {t.id for t in enviadas}
+    validas = [p for p in revision.propuestas if _propuesta_valida(p, ids, hoy)]
+    revision.propuestas = validas[:MAX_PROPUESTAS]
+    return revision

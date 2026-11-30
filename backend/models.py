@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 from enum import StrEnum
 
 from pydantic import field_validator
-from sqlalchemy import Column, ForeignKey, Integer
+from sqlalchemy import JSON, Column, ForeignKey, Integer
 from sqlmodel import Field, SQLModel
 
 
@@ -102,6 +102,35 @@ class TareaRead(TareaBase):
         return valor
 
 
+# ---------- Revisión semanal ----------
+
+
+class Revision(SQLModel, table=True):
+    """Una revisión por semana ISO (p. ej. «2026-W49»); se guarda y se puede releer."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    semana: str = Field(unique=True, index=True, max_length=10)
+    creada_en: datetime = Field(default_factory=ahora_utc)
+    resumen: str
+    # Recuento calculado en código (no por la IA): hechas, abiertas, vencidas.
+    cifras: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    # Lista de propuestas; cada una con estado «pendiente» | «aplicada» | «descartada».
+    propuestas: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+
+
+class RevisionRead(SQLModel):
+    semana: str
+    creada_en: datetime
+    resumen: str
+    cifras: dict
+    propuestas: list
+
+    @field_validator("creada_en")
+    @classmethod
+    def marcar_utc(cls, valor: datetime) -> datetime:
+        return valor.replace(tzinfo=UTC) if valor.tzinfo is None else valor
+
+
 # ---------- Copia de seguridad ----------
 
 
@@ -118,3 +147,4 @@ class Backup(SQLModel):
     exportado_en: datetime | None = None
     areas: list[AreaExport]
     tareas: list[TareaExport]
+    revisiones: list[RevisionRead] = []

@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, SQLModel
 
-from backend import db, models  # noqa: F401
+from backend import ai, db, models  # noqa: F401
 from backend.main import app
 
 
@@ -45,3 +45,19 @@ def crear_tarea(client, area):
         return respuesta.json()
 
     return _crear
+
+
+@pytest.fixture
+def ia_falsa(monkeypatch):
+    """Sustituye ai._llamar; guarda lo enviado y devuelve la respuesta configurada."""
+    estado = {"llamadas": [], "respuesta": None}
+
+    def falsa(funcion, system, prompt, esquema):
+        estado["llamadas"].append({"funcion": funcion, "prompt": prompt, "esquema": esquema})
+        if isinstance(estado["respuesta"], Exception):
+            raise estado["respuesta"]
+        return esquema.model_validate(estado["respuesta"])
+
+    monkeypatch.setattr(ai, "_llamar", falsa)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    return estado

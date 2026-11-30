@@ -89,6 +89,18 @@
         <div class="tile"><span class="tile-valor" id="t-racha">–</span><span class="tile-etiqueta">Racha (días)</span></div>
       </div>
 
+      <section class="panel" id="panel-revision">
+        <div class="cabecera-revision">
+          <h2>Revisión semanal</h2>
+          <select id="sel-revision" aria-label="Revisiones guardadas" hidden></select>
+        </div>
+        <div id="revision-contenido"></div>
+        <div class="fila acciones">
+          <button type="button" id="btn-regenerar" class="secundario" hidden>Regenerar</button>
+          <button type="button" id="btn-revision" hidden>Generar revisión de esta semana</button>
+        </div>
+      </section>
+
       <section class="panel">
         <h2>Hechas por día esta semana</h2>
         <div id="grafico-dias" class="grafico" role="img"></div>

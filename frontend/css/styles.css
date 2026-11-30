@@ -28,6 +28,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   font: 16px/1.4 system-ui, -apple-system, sans-serif;
@@ -158,3 +159,15 @@ dialog label > * { color: var(--texto); }
 .lista-propuestas input { width: 20px; height: 20px; min-height: 0; accent-color: var(--acento); }
 button:disabled { opacity: .6; cursor: progress; }
 code { font-size: .85em; }
+
+/* ---------- Revisión semanal ---------- */
+.cabecera-revision { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cabecera-revision h2 { margin: 0; }
+.revision-resumen { margin: .5rem 0; }
+.propuestas { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: 8px; }
+.propuesta { border: 1px solid var(--borde); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; }
+.propuesta .que { font-weight: 500; overflow-wrap: anywhere; }
+.propuesta .motivo { color: var(--suave); font-size: .85rem; }
+.propuesta .fila { justify-content: flex-end; }
+.propuesta.aplicada, .propuesta.descartada { opacity: .65; }
+.etiqueta-estado { font-size: .8rem; color: var(--suave); }
