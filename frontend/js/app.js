@@ -1,6 +1,6 @@
 // Renderizado: siempre textContent/createElement, NUNCA innerHTML con datos (regla anti-XSS).
 
-const estado = { areas: [], tareas: [], filtro: "" };
+const estado = { areas: [], tareas: [], filtro: "", ia: false, descripcionPropuesta: "" };
 const PRIORIDADES = { 1: "Alta", 2: "Media", 3: "Baja" };
 const $ = (selector) => document.querySelector(selector);
 
@@ -22,9 +22,10 @@ function vaciar(nodo) {
   nodo.replaceChildren();
 }
 
-function mostrarAviso(texto) {
+function mostrarAviso(texto, tipo = "error") {
   const aviso = $("#aviso");
   aviso.textContent = texto;
+  aviso.classList.toggle("info", tipo === "info");
   aviso.hidden = false;
   clearTimeout(mostrarAviso.temporizador);
   mostrarAviso.temporizador = setTimeout(() => (aviso.hidden = true), 5000);
@@ -187,6 +188,18 @@ function pintarTarea(tarea, hijas = []) {
   if (tarea.descripcion) meta.append(el("span", { text: tarea.descripcion.slice(0, 80) }));
 
   const acciones = [];
+  if (tarea.parent_id === null && estado.ia && tarea.estado !== "hecha") {
+    acciones.push(
+      el("button", {
+        type: "button",
+        class: "icono",
+        "aria-label": `Descomponer con IA ${tarea.titulo}`,
+        title: "Descomponer con IA",
+        text: "✨",
+        onclick: (evento) => descomponerConIA(tarea, evento.currentTarget),
+      }),
+    );
+  }
   if (tarea.parent_id === null) {
     acciones.push(
       el("button", {
@@ -283,6 +296,7 @@ $("#form-tarea").addEventListener("submit", (evento) => {
     area_id: Number(form.area_id.value),
     prioridad: Number(form.prioridad.value),
     fecha_limite: form.fecha_limite.value || null,
+    descripcion: estado.descripcionPropuesta,
   };
   if (!datos.titulo) return;
   if (!datos.area_id) return mostrarAviso("Crea primero un área en Ajustes.");
@@ -290,6 +304,7 @@ $("#form-tarea").addEventListener("submit", (evento) => {
     await api("POST", "/tareas", datos);
     form.titulo.value = "";
     form.fecha_limite.value = "";
+    estado.descripcionPropuesta = "";
     await cargar();
     form.titulo.focus();
   });
@@ -348,6 +363,7 @@ $("#input-importar").addEventListener("change", (evento) => {
 });
 
 intentar(cargar);
+intentar(comprobarIA);
 
 // ---------- Dashboard ----------
 
@@ -436,3 +452,109 @@ function pintarTablaAreas(areas, totales) {
   vaciar(pie);
   pie.append(el("tr", {}, el("td", { text: "Total" }), ...celdas(totales)));
 }
+
+// ---------- IA (solo propone; guardar siempre lo confirma el usuario) ----------
+
+async function comprobarIA() {
+  const datos = await api("GET", "/ia/estado");
+  estado.ia = datos.disponible;
+  $("#panel-ia").hidden = !estado.ia;
+  $("#nota-ia").hidden = estado.ia;
+  pintarTablero();
+}
+
+async function conCarga(boton, texto, accion) {
+  const original = boton.textContent;
+  boton.disabled = true;
+  boton.textContent = texto;
+  try {
+    await accion();
+  } catch (error) {
+    mostrarAviso(error.message);
+  } finally {
+    boton.disabled = false;
+    boton.textContent = original;
+  }
+}
+
+$("#texto-captura").addEventListener("input", (evento) => {
+  $("#contador-captura").textContent = `${evento.target.value.length}/500`;
+});
+
+$("#form-captura").addEventListener("submit", (evento) => {
+  evento.preventDefault();
+  const texto = $("#texto-captura").value.trim();
+  if (!texto) return;
+  conCarga($("#btn-captura"), "Pensando…", async () => {
+    const propuesta = await api("POST", "/ia/captura", { texto });
+    const form = $("#form-tarea");
+    form.titulo.value = propuesta.titulo;
+    if (propuesta.area_id) form.area_id.value = String(propuesta.area_id);
+    form.prioridad.value = String(propuesta.prioridad);
+    form.fecha_limite.value = propuesta.fecha_limite || "";
+    estado.descripcionPropuesta = propuesta.descripcion;
+    $("#texto-captura").value = "";
+    $("#contador-captura").textContent = "0/500";
+    mostrarAviso(
+      propuesta.area_id
+        ? "Propuesta lista: revísala y pulsa «Añadir» para guardarla."
+        : "Propuesta lista: elige el área, revísala y pulsa «Añadir».",
+      "info",
+    );
+    form.titulo.focus();
+  });
+});
+
+$("#btn-hoy").addEventListener("click", (evento) =>
+  conCarga(evento.currentTarget, "Pensando…", async () => {
+    const datos = await api("POST", "/ia/hoy");
+    const caja = $("#resultado-hoy");
+    vaciar(caja);
+    caja.append(el("p", { text: datos.resumen }));
+    if (datos.tareas.length) {
+      const lista = el("ol");
+      for (const t of datos.tareas) {
+        lista.append(el("li", {}, el("span", { text: t.titulo }), el("span", { class: "motivo", text: t.motivo })));
+      }
+      caja.append(lista);
+    }
+    if (datos.enviadas >= 50) caja.append(el("p", { class: "nota", text: "Se analizaron las 50 tareas más urgentes." }));
+    caja.hidden = false;
+  }),
+);
+
+let propuestaSubtareas = null;
+
+function descomponerConIA(tarea, boton) {
+  conCarga(boton, "…", async () => {
+    const datos = await api("POST", `/ia/descomponer/${tarea.id}`);
+    propuestaSubtareas = { tarea, subtareas: datos.subtareas };
+    $("#titulo-subtareas").textContent = `Subtareas para «${tarea.titulo}»`;
+    const lista = $("#lista-propuestas");
+    vaciar(lista);
+    datos.subtareas.forEach((sub, i) => {
+      const casilla = el("input", { type: "checkbox", "data-indice": String(i) });
+      casilla.checked = true;
+      lista.append(el("li", {}, el("label", {}, casilla, el("span", { text: sub.titulo }))));
+    });
+    $("#dialogo-subtareas").showModal();
+  });
+}
+
+$("#form-subtareas").addEventListener("submit", () => {
+  if (!propuestaSubtareas) return;
+  const { tarea, subtareas } = propuestaSubtareas;
+  const elegidas = [...document.querySelectorAll("#lista-propuestas input:checked")].map((c) => subtareas[Number(c.dataset.indice)]);
+  propuestaSubtareas = null;
+  intentar(async () => {
+    for (const sub of elegidas) {
+      await api("POST", "/tareas", { titulo: sub.titulo, prioridad: sub.prioridad, area_id: tarea.area_id, parent_id: tarea.id });
+    }
+    await cargar();
+  });
+});
+
+$("#btn-cancelar-subtareas").addEventListener("click", () => {
+  propuestaSubtareas = null;
+  $("#dialogo-subtareas").close();
+});

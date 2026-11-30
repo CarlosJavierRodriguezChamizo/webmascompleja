@@ -14,6 +14,7 @@ def engine(monkeypatch):
     SQLModel.metadata.create_all(engine)
     monkeypatch.setattr(db, "engine", engine)
     monkeypatch.delenv("APP_PIN", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)  # los tests nunca llaman a la API real
     yield engine
     engine.dispose()
 

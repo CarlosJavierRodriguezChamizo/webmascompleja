@@ -140,3 +140,21 @@ dialog label > * { color: var(--texto); }
 .tabla tfoot td { font-weight: 600; border-bottom: none; }
 .tabla .celda-area { display: flex; align-items: center; gap: 8px; }
 .tabla .vencida { color: var(--peligro); font-weight: 600; }
+
+/* ---------- IA ---------- */
+.panel-ia { display: grid; gap: 8px; }
+.captura { display: grid; gap: 8px; }
+.captura textarea { width: 100%; resize: vertical; }
+.etiqueta-ia { font-weight: 600; font-size: .9rem; }
+.fila-captura { justify-content: flex-end; }
+.fila-captura .nota { margin: 0 auto 0 0; }
+.aviso.info { border-color: var(--acento); color: var(--texto); }
+.resultado-hoy { border-top: 1px solid var(--borde); padding-top: 8px; }
+.resultado-hoy p { margin: 0 0 8px; }
+.resultado-hoy ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.resultado-hoy .motivo { display: block; color: var(--suave); font-size: .85rem; }
+.lista-propuestas { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.lista-propuestas label { display: flex; align-items: center; gap: 8px; color: var(--texto); font-size: 1rem; }
+.lista-propuestas input { width: 20px; height: 20px; min-height: 0; accent-color: var(--acento); }
+button:disabled { opacity: .6; cursor: progress; }
+code { font-size: .85em; }

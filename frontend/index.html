@@ -41,6 +41,21 @@
     </section>
 
     <div id="vista-tareas">
+    <section id="panel-ia" class="panel panel-ia" hidden>
+      <form id="form-captura" class="captura">
+        <label for="texto-captura" class="etiqueta-ia">✨ Captura rápida</label>
+        <textarea id="texto-captura" name="texto" rows="2" maxlength="500" required
+          placeholder="Escribe como hablas: «llamar al fontanero el sábado, es urgente»"></textarea>
+        <div class="fila fila-captura">
+          <span id="contador-captura" class="nota">0/500</span>
+          <button type="button" id="btn-hoy" class="secundario">¿Qué hago hoy?</button>
+          <button type="submit" id="btn-captura">Proponer tarea</button>
+        </div>
+      </form>
+      <div id="resultado-hoy" class="resultado-hoy" hidden></div>
+    </section>
+    <p id="nota-ia" class="nota" hidden>Funciones de IA desactivadas: añade <code>ANTHROPIC_API_KEY</code> en <code>.env</code> y reinicia.</p>
+
     <form id="form-tarea" class="panel nueva-tarea">
       <input name="titulo" placeholder="¿Qué hay que hacer?" maxlength="200" required>
       <div class="fila">
@@ -119,6 +134,18 @@
       <div class="fila acciones">
         <button type="button" id="btn-cancelar" class="secundario">Cancelar</button>
         <button type="submit" value="guardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialogo-subtareas">
+    <form id="form-subtareas" method="dialog">
+      <h2 id="titulo-subtareas">Subtareas propuestas</h2>
+      <p class="nota">Desmarca las que no quieras. Nada se guarda hasta que pulses «Crear».</p>
+      <ul id="lista-propuestas" class="lista-propuestas"></ul>
+      <div class="fila acciones">
+        <button type="button" id="btn-cancelar-subtareas" class="secundario">Cancelar</button>
+        <button type="submit" value="crear">Crear seleccionadas</button>
       </div>
     </form>
   </dialog>

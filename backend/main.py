@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.db import crear_tablas
-from backend.routers import areas, backup, stats, tareas
+from backend.routers import areas, backup, ia, stats, tareas
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -44,5 +44,6 @@ app.include_router(areas.router)
 app.include_router(tareas.router)
 app.include_router(backup.router)
 app.include_router(stats.router)
+app.include_router(ia.router)
 
 app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
