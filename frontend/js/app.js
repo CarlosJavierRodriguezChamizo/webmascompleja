@@ -348,3 +348,91 @@ $("#input-importar").addEventListener("change", (evento) => {
 });
 
 intentar(cargar);
+
+// ---------- Dashboard ----------
+
+const DIAS = ["L", "M", "X", "J", "V", "S", "D"];
+
+$("#vista-dashboard").hidden = true;
+for (const boton of document.querySelectorAll(".pestanas button")) {
+  boton.addEventListener("click", () => {
+    const vista = boton.dataset.vista;
+    for (const b of document.querySelectorAll(".pestanas button")) {
+      b.classList.toggle("activo", b === boton);
+      if (b === boton) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    }
+    $("#vista-tareas").hidden = vista !== "tareas";
+    $("#vista-dashboard").hidden = vista !== "dashboard";
+    if (vista === "dashboard") intentar(cargarDashboard);
+  });
+}
+
+async function cargarDashboard() {
+  const datos = await api("GET", "/stats");
+  const t = datos.totales;
+  $("#dash-semana").textContent =
+    `Semana ${datos.semana.numero} · del ${formatearFecha(datos.semana.inicio)} al ${formatearFecha(datos.semana.fin)}`;
+  $("#t-abiertas").textContent = t.pendientes + t.en_curso;
+  $("#t-vencidas").textContent = t.vencidas;
+  $("#t-vencidas").parentElement.classList.toggle("alerta", t.vencidas > 0);
+  $("#t-semana").textContent = datos.hechas_esta_semana;
+  $("#t-racha").textContent = datos.racha_dias;
+  pintarGraficoDias(datos.hechas_por_dia, datos.hoy);
+  pintarTablaAreas(datos.por_area, t);
+}
+
+function pintarGraficoDias(dias, hoy) {
+  const grafico = $("#grafico-dias");
+  vaciar(grafico);
+  const maximo = Math.max(1, ...dias.map((d) => d.hechas));
+  grafico.setAttribute("aria-label", dias.map((d, i) => `${DIAS[i]}: ${d.hechas}`).join(", "));
+  const tooltip = el("div", { class: "tooltip", hidden: "" });
+
+  dias.forEach((dia, i) => {
+    const barra = el("div", { class: "barra" });
+    barra.style.height = `${(dia.hechas / maximo) * 100}%`;
+    const texto = `${formatearFecha(dia.fecha)}: ${dia.hechas} ${dia.hechas === 1 ? "hecha" : "hechas"}`;
+    const columna = el(
+      "div",
+      { class: `barra-col${dia.fecha === hoy ? " hoy" : ""}`, tabindex: "0", "aria-label": texto },
+      el("div", { class: "barra-zona" }, barra),
+      el("span", { class: "barra-dia", text: DIAS[i] }),
+    );
+    const mostrar = () => {
+      tooltip.textContent = texto;
+      tooltip.hidden = false;
+      const caja = grafico.getBoundingClientRect();
+      const col = columna.getBoundingClientRect();
+      const izquierda = Math.min(Math.max(col.left + col.width / 2 - caja.left, 50), caja.width - 50);
+      tooltip.style.left = `${izquierda}px`;
+      tooltip.style.top = `${barra.getBoundingClientRect().top - caja.top - 6}px`;
+    };
+    columna.addEventListener("mouseenter", mostrar);
+    columna.addEventListener("focus", mostrar);
+    columna.addEventListener("mouseleave", () => (tooltip.hidden = true));
+    columna.addEventListener("blur", () => (tooltip.hidden = true));
+    grafico.append(columna);
+  });
+  grafico.append(tooltip);
+}
+
+function pintarTablaAreas(areas, totales) {
+  const cuerpo = $("#tabla-areas");
+  vaciar(cuerpo);
+  const celdas = (c) => [
+    el("td", { text: c.pendientes }),
+    el("td", { text: c.en_curso }),
+    el("td", { class: c.vencidas > 0 ? "vencida" : "", text: c.vencidas }),
+    el("td", { text: c.hechas }),
+  ];
+  for (const area of areas) {
+    const punto = el("span", { class: "punto" });
+    punto.style.background = area.color;
+    cuerpo.append(el("tr", {}, el("td", {}, el("span", { class: "celda-area" }, punto, el("span", { text: area.nombre }))), ...celdas(area)));
+  }
+  if (areas.length === 0) cuerpo.append(el("tr", {}, el("td", { colspan: "5", class: "vacio", text: "Sin áreas todavía." })));
+  const pie = $("#tabla-total");
+  vaciar(pie);
+  pie.append(el("tr", {}, el("td", { text: "Total" }), ...celdas(totales)));
+}

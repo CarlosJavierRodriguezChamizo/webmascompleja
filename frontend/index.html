@@ -15,6 +15,11 @@
   <main>
     <p id="aviso" class="aviso" role="status" hidden></p>
 
+    <nav class="pestanas" aria-label="Vistas">
+      <button type="button" data-vista="tareas" class="activo" aria-current="page">Tareas</button>
+      <button type="button" data-vista="dashboard">Dashboard</button>
+    </nav>
+
     <section id="ajustes" class="panel" hidden>
       <h2>Áreas</h2>
       <ul id="lista-areas" class="lista-areas"></ul>
@@ -35,6 +40,7 @@
       <p class="nota">Importar reemplaza todos los datos actuales.</p>
     </section>
 
+    <div id="vista-tareas">
     <form id="form-tarea" class="panel nueva-tarea">
       <input name="titulo" placeholder="¿Qué hay que hacer?" maxlength="200" required>
       <div class="fila">
@@ -57,6 +63,36 @@
     </nav>
 
     <div id="tablero"></div>
+    </div>
+
+    <section id="vista-dashboard" hidden>
+      <p id="dash-semana" class="nota"></p>
+      <div class="tiles">
+        <div class="tile"><span class="tile-valor" id="t-abiertas">–</span><span class="tile-etiqueta">Abiertas</span></div>
+        <div class="tile"><span class="tile-valor" id="t-vencidas">–</span><span class="tile-etiqueta">Vencidas</span></div>
+        <div class="tile"><span class="tile-valor" id="t-semana">–</span><span class="tile-etiqueta">Hechas esta semana</span></div>
+        <div class="tile"><span class="tile-valor" id="t-racha">–</span><span class="tile-etiqueta">Racha (días)</span></div>
+      </div>
+
+      <section class="panel">
+        <h2>Hechas por día esta semana</h2>
+        <div id="grafico-dias" class="grafico" role="img"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Por área</h2>
+        <div class="tabla-scroll">
+          <table class="tabla">
+            <thead>
+              <tr><th scope="col">Área</th><th scope="col">Pendientes</th><th scope="col">En curso</th><th scope="col">Vencidas</th><th scope="col">Hechas</th></tr>
+            </thead>
+            <tbody id="tabla-areas"></tbody>
+            <tfoot id="tabla-total"></tfoot>
+          </table>
+        </div>
+        <p class="nota">Cuentan todas las tareas: principales y subtareas.</p>
+      </section>
+    </section>
   </main>
 
   <dialog id="dialogo-editar">
