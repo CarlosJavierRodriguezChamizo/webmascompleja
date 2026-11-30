@@ -2,20 +2,18 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, SQLModel
 
-from backend import db
+from backend import db, models  # noqa: F401
 from backend.main import app
 
 
 @pytest.fixture
 def engine(monkeypatch):
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
+    engine = db.crear_engine("sqlite://")
     SQLModel.metadata.create_all(engine)
     monkeypatch.setattr(db, "engine", engine)
+    monkeypatch.delenv("APP_PIN", raising=False)
     yield engine
     engine.dispose()
 
@@ -30,3 +28,19 @@ def client(engine):
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def area(client):
+    return client.post("/api/areas", json={"nombre": "Casa"}).json()
+
+
+@pytest.fixture
+def crear_tarea(client, area):
+    def _crear(**campos):
+        datos = {"titulo": "Tarea", "area_id": area["id"], **campos}
+        respuesta = client.post("/api/tareas", json=datos)
+        assert respuesta.status_code == 201, respuesta.text
+        return respuesta.json()
+
+    return _crear
