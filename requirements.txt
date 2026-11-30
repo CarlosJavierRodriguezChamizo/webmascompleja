@@ -1,0 +1,8 @@
+anthropic==2.14.0
+fastapi==0.165.0
+httpx==0.29.0
+pytest==9.2.0
+python-dotenv==1.2.4
+ruff==0.17.6
+sqlmodel==0.0.50
+uvicorn==0.55.0

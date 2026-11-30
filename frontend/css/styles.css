@@ -1,0 +1,6 @@
+:root { --fondo: #fafafa; --texto: #1f2328; --acento: #2f6f4f; }
+@media (prefers-color-scheme: dark) { :root { --fondo: #16181b; --texto: #e6e6e6; --acento: #6fbf8f; } }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
+main { max-width: 720px; margin: 0 auto; padding: 16px; }
+h1 { color: var(--acento); }
