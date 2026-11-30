@@ -124,7 +124,22 @@ function pintarTablero() {
   vaciar(tablero);
 
   if (estado.areas.length === 0) {
-    tablero.append(el("p", { class: "vacio", text: "Crea tu primera área en Ajustes para empezar." }));
+    tablero.append(
+      el(
+        "div",
+        { class: "vacio" },
+        el("p", { text: "Bienvenido. Empieza creando un área (por ejemplo «Casa» o «Trabajo»)." }),
+        el("button", {
+          type: "button",
+          text: "Crear mi primera área",
+          onclick: () => {
+            $("#ajustes").hidden = false;
+            $("#btn-ajustes").setAttribute("aria-expanded", "true");
+            $("#form-area [name=nombre]").focus();
+          },
+        }),
+      ),
+    );
     return;
   }
 
@@ -164,7 +179,13 @@ function pintarTablero() {
   }
 
   if (!algunaVisible) {
-    tablero.append(el("p", { class: "vacio", text: estado.filtro ? "No hay tareas con este filtro." : "No hay tareas. ¡Añade la primera!" }));
+    const mensajes = {
+      "": "No hay tareas todavía. Escribe la primera arriba (atajo: N).",
+      pendiente: "No hay tareas pendientes. ¡Todo al día!",
+      en_curso: "No hay tareas en curso.",
+      hecha: "Aún no has completado ninguna tarea.",
+    };
+    tablero.append(el("p", { class: "vacio", text: mensajes[estado.filtro] }));
   }
 }
 
@@ -664,4 +685,46 @@ $("#btn-revision").addEventListener("click", (e) => generarRevision(false, e.cur
 $("#btn-regenerar").addEventListener("click", (e) => {
   if (!confirm("¿Generar de nuevo la revisión de esta semana? Se sustituirá la guardada y sus propuestas.")) return;
   generarRevision(true, e.currentTarget);
+});
+
+// ---------- Atajos de teclado ----------
+
+function irAVista(vista) {
+  document.querySelector(`.pestanas [data-vista=${vista}]`).click();
+}
+
+function abrirAtajos() {
+  $("#dialogo-atajos").showModal();
+}
+
+$("#btn-atajos").addEventListener("click", abrirAtajos);
+
+const ATAJOS = {
+  n: () => {
+    irAVista("tareas");
+    $("#form-tarea [name=titulo]").focus();
+  },
+  c: () => {
+    if (!estado.ia) return mostrarAviso("La IA está desactivada: añade ANTHROPIC_API_KEY en .env.");
+    irAVista("tareas");
+    $("#texto-captura").focus();
+  },
+  1: () => irAVista("tareas"),
+  2: () => irAVista("dashboard"),
+  a: () => $("#btn-ajustes").click(),
+  t: () => document.querySelector('.filtros [data-estado=""]').click(),
+  p: () => document.querySelector(".filtros [data-estado=pendiente]").click(),
+  e: () => document.querySelector(".filtros [data-estado=en_curso]").click(),
+  h: () => document.querySelector(".filtros [data-estado=hecha]").click(),
+  "?": abrirAtajos,
+};
+
+document.addEventListener("keydown", (evento) => {
+  if (evento.ctrlKey || evento.metaKey || evento.altKey) return;
+  const objetivo = evento.target;
+  if (objetivo.closest("input, textarea, select, [contenteditable], dialog[open]")) return;
+  const accion = ATAJOS[evento.key.toLowerCase()] || ATAJOS[evento.key];
+  if (!accion) return;
+  evento.preventDefault();
+  accion();
 });

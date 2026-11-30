@@ -9,7 +9,10 @@
 <body>
   <header>
     <h1>Gestor de Vida</h1>
-    <button id="btn-ajustes" class="secundario" type="button" aria-expanded="false">Ajustes</button>
+    <div class="fila">
+      <button id="btn-atajos" class="secundario" type="button" aria-label="Atajos de teclado" title="Atajos de teclado (?)">?</button>
+      <button id="btn-ajustes" class="secundario" type="button" aria-expanded="false">Ajustes</button>
+    </div>
   </header>
 
   <main>
@@ -147,6 +150,22 @@
         <button type="button" id="btn-cancelar" class="secundario">Cancelar</button>
         <button type="submit" value="guardar">Guardar</button>
       </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialogo-atajos">
+    <form method="dialog">
+      <h2>Atajos de teclado</h2>
+      <dl class="atajos">
+        <dt><kbd>N</kbd></dt><dd>Nueva tarea</dd>
+        <dt><kbd>C</kbd></dt><dd>Captura rápida con IA</dd>
+        <dt><kbd>1</kbd> / <kbd>2</kbd></dt><dd>Ir a Tareas / Dashboard</dd>
+        <dt><kbd>T</kbd> <kbd>P</kbd> <kbd>E</kbd> <kbd>H</kbd></dt><dd>Filtrar: todas, pendientes, en curso, hechas</dd>
+        <dt><kbd>A</kbd></dt><dd>Abrir o cerrar Ajustes</dd>
+        <dt><kbd>?</kbd></dt><dd>Mostrar esta ayuda</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Cerrar ventana</dd>
+      </dl>
+      <div class="fila acciones"><button type="submit">Cerrar</button></div>
     </form>
   </dialog>
 

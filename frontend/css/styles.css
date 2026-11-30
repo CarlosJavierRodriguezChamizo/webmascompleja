@@ -171,3 +171,10 @@ code { font-size: .85em; }
 .propuesta .fila { justify-content: flex-end; }
 .propuesta.aplicada, .propuesta.descartada { opacity: .65; }
 .etiqueta-estado { font-size: .8rem; color: var(--suave); }
+
+/* ---------- Atajos ---------- */
+#btn-atajos { min-width: 40px; justify-content: center; }
+.atajos { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; margin: 0; align-items: center; }
+.atajos dd { margin: 0; }
+kbd { font: .85rem ui-monospace, monospace; border: 1px solid var(--borde); border-bottom-width: 2px; border-radius: 4px; padding: 1px 6px; background: var(--fondo); }
+.vacio .boton-enlace { background: none; border: none; color: var(--acento); text-decoration: underline; padding: 0; min-height: 0; display: inline; }
