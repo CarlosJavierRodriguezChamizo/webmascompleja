@@ -1,12 +1,350 @@
-// Renderizado: siempre textContent/createElement, nunca innerHTML con datos.
-async function comprobarApi() {
-  const estado = document.getElementById("estado");
+// Renderizado: siempre textContent/createElement, NUNCA innerHTML con datos (regla anti-XSS).
+
+const estado = { areas: [], tareas: [], filtro: "" };
+const PRIORIDADES = { 1: "Alta", 2: "Media", 3: "Baja" };
+const $ = (selector) => document.querySelector(selector);
+
+// ---------- utilidades ----------
+
+function el(etiqueta, atributos = {}, ...hijos) {
+  const nodo = document.createElement(etiqueta);
+  for (const [clave, valor] of Object.entries(atributos)) {
+    if (clave === "class") nodo.className = valor;
+    else if (clave === "text") nodo.textContent = valor;
+    else if (clave.startsWith("on")) nodo.addEventListener(clave.slice(2), valor);
+    else nodo.setAttribute(clave, valor);
+  }
+  for (const hijo of hijos) if (hijo) nodo.append(hijo);
+  return nodo;
+}
+
+function vaciar(nodo) {
+  nodo.replaceChildren();
+}
+
+function mostrarAviso(texto) {
+  const aviso = $("#aviso");
+  aviso.textContent = texto;
+  aviso.hidden = false;
+  clearTimeout(mostrarAviso.temporizador);
+  mostrarAviso.temporizador = setTimeout(() => (aviso.hidden = true), 5000);
+}
+
+async function intentar(accion) {
   try {
-    const datos = await apiGet("/health");
-    estado.textContent = datos.ok ? "OK" : "con errores";
-  } catch {
-    estado.textContent = "sin conexión";
+    await accion();
+  } catch (error) {
+    mostrarAviso(error.message);
   }
 }
 
-comprobarApi();
+function hoyLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function formatearFecha(iso) {
+  const [a, m, d] = iso.split("-").map(Number);
+  return new Date(a, m - 1, d).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+}
+
+function rellenarSelectAreas(select, seleccionada) {
+  vaciar(select);
+  for (const area of estado.areas) {
+    const opcion = el("option", { value: area.id, text: area.nombre });
+    if (area.id === seleccionada) opcion.selected = true;
+    select.append(opcion);
+  }
+}
+
+// ---------- carga ----------
+
+async function cargar() {
+  const [areas, tareas] = await Promise.all([api("GET", "/areas"), api("GET", "/tareas")]);
+  estado.areas = areas;
+  estado.tareas = tareas;
+  pintar();
+}
+
+// ---------- pintado ----------
+
+function pintar() {
+  pintarAreas();
+  rellenarSelectAreas($("#form-tarea [name=area_id]"), Number($("#form-tarea [name=area_id]").value));
+  pintarTablero();
+}
+
+function pintarAreas() {
+  const lista = $("#lista-areas");
+  vaciar(lista);
+  for (const area of estado.areas) {
+    const punto = el("span", { class: "punto" });
+    punto.style.background = area.color;
+    lista.append(
+      el(
+        "li",
+        {},
+        punto,
+        el("span", { class: "nombre", text: area.nombre }),
+        el("button", {
+          type: "button",
+          class: "icono peligro",
+          "aria-label": `Borrar área ${area.nombre}`,
+          text: "✕",
+          onclick: () =>
+            intentar(async () => {
+              if (!confirm(`¿Borrar el área «${area.nombre}»?`)) return;
+              await api("DELETE", `/areas/${area.id}`);
+              await cargar();
+            }),
+        }),
+      ),
+    );
+  }
+  if (estado.areas.length === 0) {
+    lista.append(el("li", { class: "nota", text: "Aún no hay áreas." }));
+  }
+}
+
+function pasaFiltro(tarea) {
+  return !estado.filtro || tarea.estado === estado.filtro;
+}
+
+function ordenar(a, b) {
+  if (a.estado === "hecha" && b.estado !== "hecha") return 1;
+  if (b.estado === "hecha" && a.estado !== "hecha") return -1;
+  const fa = a.fecha_limite || "9999-12-31";
+  const fb = b.fecha_limite || "9999-12-31";
+  return fa.localeCompare(fb) || a.prioridad - b.prioridad || a.id - b.id;
+}
+
+function pintarTablero() {
+  const tablero = $("#tablero");
+  vaciar(tablero);
+
+  if (estado.areas.length === 0) {
+    tablero.append(el("p", { class: "vacio", text: "Crea tu primera área en Ajustes para empezar." }));
+    return;
+  }
+
+  const hijasDe = new Map();
+  for (const t of estado.tareas) {
+    if (t.parent_id !== null) {
+      if (!hijasDe.has(t.parent_id)) hijasDe.set(t.parent_id, []);
+      hijasDe.get(t.parent_id).push(t);
+    }
+  }
+
+  let algunaVisible = false;
+  for (const area of estado.areas) {
+    // Un padre se muestra si él o alguna subtarea pasa el filtro.
+    const padres = estado.tareas
+      .filter((t) => t.area_id === area.id && t.parent_id === null)
+      .filter((t) => pasaFiltro(t) || (hijasDe.get(t.id) || []).some(pasaFiltro))
+      .sort(ordenar);
+    if (padres.length === 0) continue;
+    algunaVisible = true;
+
+    const punto = el("span", { class: "punto" });
+    punto.style.background = area.color;
+    const lista = el("ul", { class: "tareas" });
+    for (const padre of padres) {
+      const hijas = (hijasDe.get(padre.id) || []).filter(pasaFiltro).sort(ordenar);
+      lista.append(pintarTarea(padre, hijas));
+    }
+    tablero.append(
+      el(
+        "section",
+        { class: "panel" },
+        el("h3", {}, punto, el("span", { text: area.nombre }), el("span", { class: "contador", text: `(${padres.length})` })),
+        lista,
+      ),
+    );
+  }
+
+  if (!algunaVisible) {
+    tablero.append(el("p", { class: "vacio", text: estado.filtro ? "No hay tareas con este filtro." : "No hay tareas. ¡Añade la primera!" }));
+  }
+}
+
+function pintarTarea(tarea, hijas = []) {
+  const casilla = el("input", { type: "checkbox", "aria-label": `Completar ${tarea.titulo}` });
+  casilla.checked = tarea.estado === "hecha";
+  casilla.addEventListener("change", () =>
+    intentar(async () => {
+      await api("PATCH", `/tareas/${tarea.id}`, { estado: casilla.checked ? "hecha" : "pendiente" });
+      await cargar();
+    }),
+  );
+
+  const meta = el("div", { class: "meta" });
+  meta.append(el("span", { class: `prio-${tarea.prioridad}`, text: `● ${PRIORIDADES[tarea.prioridad]}` }));
+  if (tarea.estado === "en_curso") meta.append(el("span", { text: "En curso" }));
+  if (tarea.fecha_limite) {
+    const vencida = tarea.estado !== "hecha" && tarea.fecha_limite < hoyLocal();
+    meta.append(el("span", { class: vencida ? "vencida" : "", text: `📅 ${formatearFecha(tarea.fecha_limite)}` }));
+  }
+  if (tarea.descripcion) meta.append(el("span", { text: tarea.descripcion.slice(0, 80) }));
+
+  const acciones = [];
+  if (tarea.parent_id === null) {
+    acciones.push(
+      el("button", {
+        type: "button",
+        class: "icono",
+        "aria-label": `Añadir subtarea a ${tarea.titulo}`,
+        title: "Añadir subtarea",
+        text: "＋",
+        onclick: () => crearSubtarea(tarea),
+      }),
+    );
+  }
+  acciones.push(
+    el("button", { type: "button", class: "icono", "aria-label": `Editar ${tarea.titulo}`, title: "Editar", text: "✎", onclick: () => abrirEdicion(tarea) }),
+    el("button", {
+      type: "button",
+      class: "icono peligro",
+      "aria-label": `Borrar ${tarea.titulo}`,
+      title: "Borrar",
+      text: "✕",
+      onclick: () =>
+        intentar(async () => {
+          const extra = tarea.parent_id === null && estado.tareas.some((t) => t.parent_id === tarea.id) ? " y sus subtareas" : "";
+          if (!confirm(`¿Borrar «${tarea.titulo}»${extra}?`)) return;
+          await api("DELETE", `/tareas/${tarea.id}`);
+          await cargar();
+        }),
+    }),
+  );
+
+  const item = el(
+    "li",
+    {},
+    el("div", { class: `tarea${tarea.estado === "hecha" ? " hecha" : ""}` }, casilla, el("div", { class: "cuerpo" }, el("div", { class: "titulo", text: tarea.titulo }), meta), ...acciones),
+  );
+  if (hijas.length) {
+    const sub = el("ul", { class: "subtareas" });
+    for (const hija of hijas) sub.append(pintarTarea(hija));
+    item.append(sub);
+  }
+  return item;
+}
+
+// ---------- acciones ----------
+
+function crearSubtarea(padre) {
+  const titulo = prompt(`Nueva subtarea de «${padre.titulo}»:`);
+  if (!titulo || !titulo.trim()) return;
+  intentar(async () => {
+    await api("POST", "/tareas", { titulo: titulo.trim(), area_id: padre.area_id, parent_id: padre.id });
+    await cargar();
+  });
+}
+
+let tareaEditando = null;
+
+function abrirEdicion(tarea) {
+  tareaEditando = tarea;
+  const form = $("#form-editar");
+  form.titulo.value = tarea.titulo;
+  form.descripcion.value = tarea.descripcion;
+  rellenarSelectAreas(form.area_id, tarea.area_id);
+  form.area_id.disabled = tarea.parent_id !== null; // la subtarea sigue el área del padre
+  form.estado.value = tarea.estado;
+  form.prioridad.value = String(tarea.prioridad);
+  form.fecha_limite.value = tarea.fecha_limite || "";
+  $("#dialogo-editar").showModal();
+}
+
+$("#form-editar").addEventListener("submit", (evento) => {
+  const form = evento.target;
+  const cambios = {
+    titulo: form.titulo.value.trim(),
+    descripcion: form.descripcion.value,
+    estado: form.estado.value,
+    prioridad: Number(form.prioridad.value),
+    fecha_limite: form.fecha_limite.value || null,
+  };
+  if (!form.area_id.disabled) cambios.area_id = Number(form.area_id.value);
+  const id = tareaEditando.id;
+  intentar(async () => {
+    await api("PATCH", `/tareas/${id}`, cambios);
+    await cargar();
+  });
+});
+
+$("#btn-cancelar").addEventListener("click", () => $("#dialogo-editar").close());
+
+$("#form-tarea").addEventListener("submit", (evento) => {
+  evento.preventDefault();
+  const form = evento.target;
+  const datos = {
+    titulo: form.titulo.value.trim(),
+    area_id: Number(form.area_id.value),
+    prioridad: Number(form.prioridad.value),
+    fecha_limite: form.fecha_limite.value || null,
+  };
+  if (!datos.titulo) return;
+  if (!datos.area_id) return mostrarAviso("Crea primero un área en Ajustes.");
+  intentar(async () => {
+    await api("POST", "/tareas", datos);
+    form.titulo.value = "";
+    form.fecha_limite.value = "";
+    await cargar();
+    form.titulo.focus();
+  });
+});
+
+$("#form-area").addEventListener("submit", (evento) => {
+  evento.preventDefault();
+  const form = evento.target;
+  intentar(async () => {
+    await api("POST", "/areas", { nombre: form.nombre.value.trim(), color: form.color.value });
+    form.nombre.value = "";
+    await cargar();
+  });
+});
+
+for (const boton of document.querySelectorAll(".filtros button")) {
+  boton.addEventListener("click", () => {
+    estado.filtro = boton.dataset.estado;
+    for (const b of document.querySelectorAll(".filtros button")) b.classList.toggle("activo", b === boton);
+    pintarTablero();
+  });
+}
+
+$("#btn-ajustes").addEventListener("click", () => {
+  const panel = $("#ajustes");
+  panel.hidden = !panel.hidden;
+  $("#btn-ajustes").setAttribute("aria-expanded", String(!panel.hidden));
+});
+
+$("#btn-exportar").addEventListener("click", () =>
+  intentar(async () => {
+    const datos = await api("GET", "/export");
+    const blob = new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" });
+    const enlace = el("a", { href: URL.createObjectURL(blob), download: `gestor-${hoyLocal()}.json` });
+    enlace.click();
+    URL.revokeObjectURL(enlace.href);
+  }),
+);
+
+$("#input-importar").addEventListener("change", (evento) => {
+  const archivo = evento.target.files[0];
+  evento.target.value = "";
+  if (!archivo) return;
+  if (!confirm("Importar reemplaza TODOS los datos actuales. ¿Continuar?")) return;
+  intentar(async () => {
+    let datos;
+    try {
+      datos = JSON.parse(await archivo.text());
+    } catch {
+      throw new Error("El archivo no es un JSON válido");
+    }
+    const resultado = await api("POST", "/import", datos);
+    mostrarAviso(`Importadas ${resultado.areas} áreas y ${resultado.tareas} tareas.`);
+    await cargar();
+  });
+});
+
+intentar(cargar);

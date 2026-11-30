@@ -7,10 +7,86 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <main>
+  <header>
     <h1>Gestor de Vida</h1>
-    <p>Estado de la API: <span id="estado">comprobando…</span></p>
+    <button id="btn-ajustes" class="secundario" type="button" aria-expanded="false">Ajustes</button>
+  </header>
+
+  <main>
+    <p id="aviso" class="aviso" role="status" hidden></p>
+
+    <section id="ajustes" class="panel" hidden>
+      <h2>Áreas</h2>
+      <ul id="lista-areas" class="lista-areas"></ul>
+      <form id="form-area" class="fila">
+        <input name="nombre" placeholder="Nueva área" maxlength="50" required>
+        <input name="color" type="color" value="#2f6f4f" aria-label="Color">
+        <button type="submit">Añadir</button>
+      </form>
+
+      <h2>Copia de seguridad</h2>
+      <div class="fila">
+        <button id="btn-exportar" type="button" class="secundario">Exportar JSON</button>
+        <label class="boton secundario">
+          Importar JSON
+          <input id="input-importar" type="file" accept="application/json,.json" hidden>
+        </label>
+      </div>
+      <p class="nota">Importar reemplaza todos los datos actuales.</p>
+    </section>
+
+    <form id="form-tarea" class="panel nueva-tarea">
+      <input name="titulo" placeholder="¿Qué hay que hacer?" maxlength="200" required>
+      <div class="fila">
+        <select name="area_id" required aria-label="Área"></select>
+        <select name="prioridad" aria-label="Prioridad">
+          <option value="1">Alta</option>
+          <option value="2" selected>Media</option>
+          <option value="3">Baja</option>
+        </select>
+        <input name="fecha_limite" type="date" aria-label="Fecha límite">
+        <button type="submit">Añadir</button>
+      </div>
+    </form>
+
+    <nav class="filtros" aria-label="Filtrar por estado">
+      <button type="button" data-estado="" class="activo">Todas</button>
+      <button type="button" data-estado="pendiente">Pendientes</button>
+      <button type="button" data-estado="en_curso">En curso</button>
+      <button type="button" data-estado="hecha">Hechas</button>
+    </nav>
+
+    <div id="tablero"></div>
   </main>
+
+  <dialog id="dialogo-editar">
+    <form id="form-editar" method="dialog">
+      <h2>Editar tarea</h2>
+      <label>Título <input name="titulo" maxlength="200" required></label>
+      <label>Descripción <textarea name="descripcion" maxlength="2000" rows="3"></textarea></label>
+      <label>Área <select name="area_id"></select></label>
+      <label>Estado
+        <select name="estado">
+          <option value="pendiente">Pendiente</option>
+          <option value="en_curso">En curso</option>
+          <option value="hecha">Hecha</option>
+        </select>
+      </label>
+      <label>Prioridad
+        <select name="prioridad">
+          <option value="1">Alta</option>
+          <option value="2">Media</option>
+          <option value="3">Baja</option>
+        </select>
+      </label>
+      <label>Fecha límite <input name="fecha_limite" type="date"></label>
+      <div class="fila acciones">
+        <button type="button" id="btn-cancelar" class="secundario">Cancelar</button>
+        <button type="submit" value="guardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="js/api.js"></script>
   <script src="js/app.js"></script>
 </body>
